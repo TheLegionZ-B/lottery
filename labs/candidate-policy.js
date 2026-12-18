@@ -2,7 +2,7 @@
  * Changes presentation/coverage policy, not the probability of a lottery draw.
  */
 const CandidateRenewal=(()=>{
-  const VERSION='scored-renewal-v2';
+  const VERSION='scored-renewal-v2.1';
   function select(input){
     const width=input.width,count=5;
     if(width!==2&&width!==6)throw Error('RENEWAL_INVALID_WIDTH');
