@@ -2,7 +2,7 @@
  * Changes presentation/coverage policy, not the probability of a lottery draw.
  */
 const CandidateRenewal=(()=>{
-  const VERSION='scored-renewal-v1';
+  const VERSION='scored-renewal-v2';
   function select(input){
     const width=input.width,count=5;
     if(width!==2&&width!==6)throw Error('RENEWAL_INVALID_WIDTH');
@@ -16,18 +16,21 @@ const CandidateRenewal=(()=>{
       if(!by.has(p.number)||p.score>by.get(p.number).score)by.set(p.number,{number:p.number,score:p.score});
     }
     const pool=Array.from(by.values()).sort((a,b)=>b.score-a.score||a.number.localeCompare(b.number));
-    if(!previous.size)return {version:VERSION,picks:baseline,retained:0,newCount:5,hasPrevious:false,minNewRequested:2,minNewAchieved:null,qualityFloor:floor,status:'initial'};
+    if(!previous.size)return {version:VERSION,picks:baseline,retained:0,newCount:5,hasPrevious:false,minNewRequested:3,minNewAchieved:null,qualityFloor:floor,status:'initial'};
     const top=pool.length?pool[0].score:1;
     function build(maxRepeat){
+      const wantedNew=count-maxRepeat;
       const selected=[];
-      function choose(mode){
+      function choose(mode,keepOld){
         let best=null;
         for(const p of pool){
           if(selected.some(s=>s.number===p.number))continue;
+          if(previous.has(p.number)!==keepOld)continue;
           const repeats=selected.filter(s=>previous.has(s.number)).length;
           if(previous.has(p.number)&&repeats>=maxRepeat)continue;
-          if(width===6&&previousPrefixes.has(p.number.slice(0,3))&&selected.filter(s=>previousPrefixes.has(s.number.slice(0,3))).length>=maxRepeat)continue;
-          if(width===6&&previousLast2.has(p.number.slice(-2))&&selected.filter(s=>previousLast2.has(s.number.slice(-2))).length>=maxRepeat)continue;
+          if(!previous.has(p.number)&&selected.length-repeats>=wantedNew)continue;
+          if(width===6&&previousPrefixes.has(p.number.slice(0,3))&&selected.filter(s=>previousPrefixes.has(s.number.slice(0,3))).length>=3)continue;
+          if(width===6&&previousLast2.has(p.number.slice(-2))&&selected.filter(s=>previousLast2.has(s.number.slice(-2))).length>=3)continue;
           let spread=1;
           if(width===2){
             const sameT=selected.some(s=>s.number[0]===p.number[0]),sameO=selected.some(s=>s.number[1]===p.number[1]);
@@ -48,17 +51,28 @@ const CandidateRenewal=(()=>{
         }
         return best;
       }
-      while(selected.length<count){let p=null;for(let mode=0;mode<4&&!p;mode++)p=choose(mode);if(!p)break;selected.push(p);}
-      return selected;
+      // Reserve the best qualifying old picks first so fresh candidates cannot
+      // consume the prefix/suffix budget and make an otherwise feasible plan fail.
+      for(const keepOld of [true,false]){
+        const required=keepOld?maxRepeat:wantedNew;
+        for(let i=0;i<required;i++){let p=null;for(let mode=0;mode<4&&!p;mode++)p=choose(mode,keepOld);if(!p)return [];selected.push(p);}
+      }
+      return selected.sort((a,b)=>b.score-a.score||a.number.localeCompare(b.number));
     }
-    // Aim for two new picks. One is allowed only if quality leaves no second.
-    let picks=build(3),status='renewed';
-    if(picks.length!==count){picks=build(4);status='limited-renewal';}
-    if(picks.length!==count)throw Error('RENEWAL_NO_QUALITY_ALTERNATIVE');
+    // Compare the two valid plans within THIS category's own score scale.
+    const three=build(2),four=build(1);
+    const validThree=three.length===count,validFour=four.length===count;
+    const mean=a=>a.reduce((total,p)=>total+p.score,0)/count;
+    let picks,decision;
+    if(validFour&&(!validThree||mean(four)>=mean(three)*.98)){
+      picks=four;decision=validThree?'four-within-two-percent':'four-only-qualified';
+    }else if(validThree){picks=three;decision=validFour?'three-preserves-score':'three-only-qualified';}
+    else throw Error('RENEWAL_NO_QUALITY_ALTERNATIVE');
+    const status='renewed';
     const retained=picks.filter(p=>previous.has(p.number)).length;
     const newPrefixes=width===6?picks.filter(p=>!previousPrefixes.has(p.number.slice(0,3))).length:null;
     const newLast2=width===6?picks.filter(p=>!previousLast2.has(p.number.slice(-2))).length:null;
-    return {version:VERSION,picks,newPrefixes,newLast2,retained,newCount:count-retained,hasPrevious:true,minNewRequested:2,minNewAchieved:count-retained,qualityFloor:floor,status};
+    return {version:VERSION,picks,decision,planScores:{three:validThree?mean(three):null,four:validFour?mean(four):null},newPrefixes,newLast2,retained,newCount:count-retained,hasPrevious:true,minNewRequested:3,minNewAchieved:count-retained,qualityFloor:floor,status};
   }
   return {VERSION,select};
 })();

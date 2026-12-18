@@ -36,7 +36,7 @@ function run(rows,limit=40,variant="multi"){
   const renewed=variant==='renewal'?RenewalModels.replay(hist):null;
   limit=Math.max(1,Math.min(60,Math.floor(Number(limit)||40)));
   const start=Math.max(0,hist.length-limit), evaluationStart=Math.max(20,start);
-  const result={variant,modelLabel:variant==='renewal'?'Scored Renewal v1':variant==='recency'?'Recency Lab v1':'Multi-window Lab',draws:hist.length,latest:hist.at(-1)?.drawDate||'',categories:{},quality:{requested:limit,window:hist.length-start,earliest:hist[0]?.drawDate||'',windowStart:hist[start]?.drawDate||'',categories:{},rows:[]}};
+  const result={variant,modelLabel:variant==='renewal'?'Scored Renewal v2':variant==='recency'?'Recency Lab v1':'Multi-window Lab',draws:hist.length,latest:hist.at(-1)?.drawDate||'',categories:{},quality:{requested:limit,window:hist.length-start,earliest:hist[0]?.drawDate||'',windowStart:hist[start]?.drawDate||'',categories:{},rows:[]}};
   const q=result.quality;
   const required={p1:1,p2:5,p3:10,p4:50,p5:100,near:2,front3:2,back3:2,last2:1};
   function issues(r){const found={};for(const p of r.prizes||[]){const k=prizeType(p);if(k)(found[k]??=[]).push(p.numbers);}

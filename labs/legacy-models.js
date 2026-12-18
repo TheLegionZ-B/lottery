@@ -567,7 +567,15 @@ function makeSixCandidates_(results,excludedFirstPrize,options) {
     selected.push(next);
   }
 
-  if(options&&options.returnPool)return {baseline:selected.map(function(p){return {number:p.number,score:p.base};}),ranked:pool.map(function(p){return {number:p.number,score:p.base};})};
+  if(options&&options.returnPool){
+    const ranked=pool.map(function(p){return {number:p.number,score:p.base};});
+    (options.extraCandidates||[]).forEach(function(number){
+      // A previous ticket must be rescored on CURRENT data, even if beam
+      // search no longer retains it. Never copy a stale score into the pool.
+      if(/^\d{6}$/.test(String(number))&&number!==String(excludedFirstPrize||'')&&!ranked.some(function(p){return p.number===number;}))ranked.push({number:number,score:fullScore_(number)});
+    });
+    return {baseline:selected.map(function(p){return {number:p.number,score:p.base};}),ranked:ranked};
+  }
 
   const topObjective=selected.length?selected[0].objective:1;
 

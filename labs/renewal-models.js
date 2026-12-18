@@ -10,7 +10,7 @@ const RenewalModels=(()=>{
   }
   function six(results,previous){
     const rows=results.slice().sort((a,b)=>b.drawDate.localeCompare(a.drawDate));
-    const pool=makeSixCandidates_(rows,rows[0].firstPrize,{returnPool:true});
+    const pool=makeSixCandidates_(rows,rows[0].firstPrize,{returnPool:true,extraCandidates:previous});
     return CandidateRenewal.select({width:6,baseline:pool.baseline,ranked:pool.ranked,previous});
   }
   function replay(rows){
