@@ -314,7 +314,7 @@ function sixStructurePenalty_(number) {
   return penalty;
 }
 
-function makeSixCandidates_(results,excludedFirstPrize) {
+function makeSixCandidates_(results,excludedFirstPrize,options) {
   const rows=(results||[])
     .filter(function(r){return /^\d{6}$/.test(String(r.firstPrize||''));})
     .slice(0,SETTINGS.ANALYSIS_DRAWS);
@@ -566,6 +566,8 @@ function makeSixCandidates_(results,excludedFirstPrize) {
     if(!next)break;
     selected.push(next);
   }
+
+  if(options&&options.returnPool)return {baseline:selected.map(function(p){return {number:p.number,score:p.base};}),ranked:pool.map(function(p){return {number:p.number,score:p.base};})};
 
   const topObjective=selected.length?selected[0].objective:1;
 

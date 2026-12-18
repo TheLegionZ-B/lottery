@@ -28,12 +28,15 @@ function prizeType(p){const s=(p.slug+' '+p.name).toLowerCase();if(/adjacent|ข
 function complete(r){if(!r.completePrizeData)return null;const required={p1:1,p2:5,p3:10,p4:50,p5:100,near:2,front3:2,back3:2,last2:1},groups={};for(const p of r.prizes||[]){const k=prizeType(p);if(!k)continue;if(groups[k])return null;const d=k==='last2'?2:k.endsWith('3')&&!k.startsWith('p')?3:6;const n=p.numbers;if(!Array.isArray(n)||n.length!==required[k]||!n.every(x=>valid(x,d)))return null;groups[k]=n;}return Object.keys(required).every(k=>groups[k])&&groups.p1[0]===r.firstPrize&&groups.last2[0]===r.last2?groups:null;}
 function hit(nums,act){return nums.some(n=>act.includes(n));}
 function any(nums,g){return nums.some(n=>Object.entries(g).some(([k,a])=>a.includes(k==='last2'?n.slice(-2):k==='front3'?n.slice(0,3):k==='back3'?n.slice(-3):n)));}
-function stats(label){return {label,tests:0,hits:0};}function tally(s,ok){s.tests++;if(ok)s.hits++;}
+function stats(label){return {label,tests:0,hits:0,retained:0,transitions:0};}function tally(s,ok){s.tests++;if(ok)s.hits++;}
 function baseline(k){return k==='last2'?5:k==='six'?.0005:100*(1-(995/1000)*(994/999));}
-function run(rows,limit=40){const hist=[...new Map(rows.filter(r=>/^\d{4}-\d{2}-\d{2}$/.test(r.drawDate)&&valid(r.firstPrize,6)&&valid(r.last2,2)).map(r=>[r.drawDate,r])).values()].sort((a,b)=>a.drawDate.localeCompare(b.drawDate));
+function run(rows,limit=40,variant="multi"){
+  if(!["multi","recency","renewal"].includes(variant))throw Error("Unknown experimental model");
+  const experimental=variant==="recency"?RecencyEngine:{shortPick,sixPick};const hist=[...new Map(rows.filter(r=>/^\d{4}-\d{2}-\d{2}$/.test(r.drawDate)&&valid(r.firstPrize,6)&&valid(r.last2,2)).map(r=>[r.drawDate,r])).values()].sort((a,b)=>a.drawDate.localeCompare(b.drawDate));
+  const renewed=variant==='renewal'?RenewalModels.replay(hist):null;
   limit=Math.max(1,Math.min(60,Math.floor(Number(limit)||40)));
   const start=Math.max(0,hist.length-limit), evaluationStart=Math.max(20,start);
-  const result={draws:hist.length,latest:hist.at(-1)?.drawDate||'',categories:{},quality:{requested:limit,window:hist.length-start,earliest:hist[0]?.drawDate||'',windowStart:hist[start]?.drawDate||'',categories:{},rows:[]}};
+  const result={variant,modelLabel:variant==='renewal'?'Scored Renewal v1':variant==='recency'?'Recency Lab v1':'Multi-window Lab',draws:hist.length,latest:hist.at(-1)?.drawDate||'',categories:{},quality:{requested:limit,window:hist.length-start,earliest:hist[0]?.drawDate||'',windowStart:hist[start]?.drawDate||'',categories:{},rows:[]}};
   const q=result.quality;
   const required={p1:1,p2:5,p3:10,p4:50,p5:100,near:2,front3:2,back3:2,last2:1};
   function issues(r){const found={};for(const p of r.prizes||[]){const k=prizeType(p);if(k)(found[k]??=[]).push(p.numbers);}
@@ -42,16 +45,18 @@ function run(rows,limit=40){const hist=[...new Map(rows.filter(r=>/^\d{4}-\d{2}-
   function quality(k){return {available:hist.filter(r=>k==='any'?!!complete(r):actual(r,k).length>0).length,window:q.window,missing:0,training:0,formula:0,tested:0,skipped:[]};}
   function skip(v,t,reason){v[reason]++;v.skipped.push({date:hist[t].drawDate,reason});}
   const aq=q.categories.any=quality('any');
-  for(const k of Object.keys(spec)){const newer=stats('Multi-window lab'),older=stats(k==='last2'?'Production v3':k==='six'?'Production v2':'Frequency baseline');const na=stats('Lab — any prize'),oa=stats('Production — any prize');const cq=q.categories[k]=quality(k);
+  for(const k of Object.keys(spec)){const newer=stats(result.modelLabel),older=stats(k==='last2'?'Production v3':k==='six'?'Production v2':'Frequency baseline');const na=stats('Lab — any prize'),oa=stats('Production — any prize');const cq=q.categories[k]=quality(k);let previous=null;
+    function continuity(a,b,t){if(previous&&previous.t===t-1){newer.retained+=a.filter(n=>previous.a.includes(n)).length;older.retained+=b.filter(n=>previous.b.includes(n)).length;newer.transitions++;older.transitions++;}previous={a,b,t};}
     for(let t=start;t<hist.length;t++){const train=hist.slice(0,t).reverse(),target=hist[t],a=actual(target,k),g=k==='six'?complete(target):null;
       if(!a.length){skip(cq,t,'missing');if(k==='six')skip(aq,t,g?'formula':'missing');continue;}
       if(t<evaluationStart||train.filter(r=>actual(r,k).length>0).length<20){skip(cq,t,'training');if(k==='six')skip(aq,t,g?'training':'missing');continue;}
-      const pick=k==='six'?sixPick(train):shortPick(train,k);if(pick.length!==5){skip(cq,t,'formula');if(k==='six')skip(aq,t,g?'formula':'missing');continue;}
+      const pick=renewed?(renewed.byTargetDate[target.drawDate]?.[k]?.picks||[]).map(p=>p.number):k==='six'?experimental.sixPick(train):experimental.shortPick(train,k);if(pick.length!==5){skip(cq,t,'formula');if(k==='six')skip(aq,t,g?'formula':'missing');continue;}
       let old;if(k==='last2')old=oldTwo(train);else if(k==='six')old=oldSix(train);else {const c=new Map();train.slice(0,80).flatMap(r=>actual(r,k)).forEach(n=>c.set(n,(c.get(n)||0)+1));old=Array.from({length:1000},(_,i)=>String(i).padStart(3,'0')).sort((a,b)=>(c.get(b)||0)-(c.get(a)||0)||a.localeCompare(b)).slice(0,5);}if(old.length!==5){skip(cq,t,'formula');if(k==='six')skip(aq,t,g?'formula':'missing');continue;}
-      tally(newer,hit(pick,a));tally(older,hit(old,a));cq.tested++;if(k==='six'){if(g){tally(na,any(pick,g));tally(oa,any(old,g));aq.tested++;}else skip(aq,t,'missing');}
+      continuity(pick,old,t);tally(newer,hit(pick,a));tally(older,hit(old,a));cq.tested++;if(k==='six'){if(g){tally(na,any(pick,g));tally(oa,any(old,g));aq.tested++;}else skip(aq,t,'missing');}
     }
     // Candidate output is intentionally not promoted or stored in production.
-    result.categories[k]={baseline:baseline(k),newer,older,anyNew:k==='six'?na:null,anyOld:k==='six'?oa:null};
+    const preview=renewed?(renewed.latest?.[k]?.picks||[]).map(p=>p.number):k==='six'?experimental.sixPick(hist.slice().reverse()):experimental.shortPick(hist.slice().reverse(),k);
+    result.categories[k]={preview,basedOn:result.latest,baseline:baseline(k),newer,older,anyNew:k==='six'?na:null,anyOld:k==='six'?oa:null};
   }return result;
 }
 return {run,actual,complete,shortPick,sixPick,baseline};})();

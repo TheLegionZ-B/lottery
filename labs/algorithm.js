@@ -34,14 +34,28 @@ function comparisonCard(title,a,b,base){const ar=chartRate(a),br=chartRate(b),co
   card.append(el('p',note,'labs-chart-summary'),el('p',tests!==null&&tests<20?'จำนวนงวดทดสอบน้อยมาก ยังใช้ยืนยันความแม่นยำไม่ได้':'ผลย้อนหลังไม่ใช่หลักฐานว่าคาดการณ์งวดถัดไปได้แม่นกว่า','labs-chart-caution'));return card;
 }
 function renderComparison(items){const root=$('#comparisonCards'),section=$('#comparison');root.replaceChildren();for(const {title,a,b,base} of items)root.append(comparisonCard(title,a,b,base));section.hidden=!items.length;}
-function resetResults(){ $('#comparison').hidden=true;$('#comparisonCards').replaceChildren();$('#resultOverview').hidden=true;$('#resultOverview').replaceChildren();$('#resultTable').hidden=true;$('#results').replaceChildren();$('#summary').textContent=''; }
+function resetResults(){ $('#modelReview').hidden=true;$('#modelReview').replaceChildren(); $('#comparison').hidden=true;$('#comparisonCards').replaceChildren();$('#resultOverview').hidden=true;$('#resultOverview').replaceChildren();$('#resultTable').hidden=true;$('#results').replaceChildren();$('#summary').textContent=''; }
 function render(d,limit){
   resetResults();const items=eligibleCategories(d,limit),root=$('#results');
   $('#summary').textContent=`ข้อมูล ${d.draws} งวด · ล่าสุด ${thDate(d.latest)} · แสดงเฉพาะหมวดที่ทดสอบครบ ${limit} งวด (${items.length} จาก 5 หมวด)`;
   if(!items.length)return false;
-  overview(items,limit);renderComparison(items);
+  overview(items,limit);renderComparison(items);renderModelReview(d,items);
   for(const {k,title,a,b,base} of items){const row=el('tr');for(const txt of [title,`${a.label} — ${fmt(a)}`,fmt(b),base===null?'ไม่ประเมินใน Lab รุ่นนี้':chartPct(base)])row.append(el('td',txt));root.append(row);}
   $('#resultTable').hidden=false;return true;
 }
+function renderModelReview(d,items){
+  const root=$('#modelReview');root.replaceChildren();
+  root.append(el('h3',`ประเมิน ${d.modelLabel||'สูตรทดลอง'}`),el('p','เลขคงเดิมมากหรือน้อยเป็นพฤติกรรมของสูตร ไม่ใช่หลักฐานความแม่นยำ'));
+  for(const {k,title,a,b} of items){
+    if(k==='any')continue;
+    const box=el('article',undefined,'labs-chart');box.append(el('h4',title));
+    const turnover=x=>x.transitions?`${(x.retained/x.transitions).toFixed(1)} จาก 5 หมายเลข (${x.transitions} คู่ของงวดติดกัน)`:'ยังไม่มีคู่ของงวดติดกันให้เปรียบเทียบ';
+    box.append(el('p','คงเดิมเฉลี่ย · สูตรเดิม: '+turnover(a)),el('p','คงเดิมเฉลี่ย · สูตรทดลอง: '+turnover(b)));
+    const c=d.categories[k];if(c.preview?.length===5){box.append(el('strong','ชุดทดลองล่าสุด: '+c.preview.join(' · ')),el('p',`อิงผลถึง ${thDate(c.basedOn)} · สูตร ${d.modelLabel} · ไม่ใช่ Snapshot ที่เคยประกาศ`));}
+    root.append(box);
+  }
+  root.hidden=!items.length;
+}
+$('#variant').addEventListener('change',()=>{resetResults();$('#status').textContent='เปลี่ยนสูตรแล้ว กดทดสอบอีกครั้ง';});
 $('#limit').addEventListener('change',()=>{resetResults();const s=$('#status');s.className='status';s.textContent='เลือกจำนวนงวดแล้ว กดทดสอบอีกครั้ง';});
-$('#run').addEventListener('click',async()=>{const b=$('#run'),s=$('#status'),limit=Number($('#limit').value);b.disabled=true;$('#limit').disabled=true;s.className='status';s.textContent='กำลังโหลดผลย้อนหลัง…';resetResults();let w,timer;try{if(!labUrl())throw Error('กรุณาตั้ง DATA_URL ใน labs-config.js');const d=await request(labUrl(),'history');if(!Array.isArray(d.results))throw Error('รูปแบบผลย้อนหลังไม่ถูกต้อง');s.textContent='กำลังทดสอบ Walk-forward ในเครื่องของคุณ…';const result=await new Promise((resolve,reject)=>{w=new Worker('worker.js?v=0.2.2');timer=setTimeout(()=>reject(Error('ทดสอบเกินเวลา ลองลดจำนวนงวด')),90000);w.onmessage=e=>e.data.ok?resolve(e.data.result):reject(Error(e.data.error));w.onerror=()=>reject(Error('โหลด Algorithm Worker ไม่สำเร็จ'));w.postMessage({rows:d.results,limit});});const hasResults=render(result,limit);s.textContent=hasResults?'ทดสอบเสร็จแล้ว · ไม่มีการแก้ระบบหลัก':`ยังไม่มีหมวดที่ทดสอบได้ครบ ${limit} งวด · ลองเลือกจำนวนงวดน้อยลง`;s.className=hasResults?'status ok':'status';}catch(e){resetResults();s.textContent=errorText(e);s.className='status error';}finally{clearTimeout(timer);if(w)w.terminate();b.disabled=false;$('#limit').disabled=false;}});
+$('#run').addEventListener('click',async()=>{const b=$('#run'),s=$('#status'),limit=Number($('#limit').value),variant=$('#variant').value;b.disabled=true;$('#limit').disabled=true;$('#variant').disabled=true;s.className='status';s.textContent='กำลังโหลดผลย้อนหลัง…';resetResults();let w,timer;try{if(!labUrl())throw Error('กรุณาตั้ง DATA_URL ใน labs-config.js');const d=await request(labUrl(),'history');if(!Array.isArray(d.results))throw Error('รูปแบบผลย้อนหลังไม่ถูกต้อง');s.textContent='กำลังทดสอบ Walk-forward ในเครื่องของคุณ…';const result=await new Promise((resolve,reject)=>{w=new Worker('worker.js?v=0.4.0');timer=setTimeout(()=>reject(Error('ทดสอบเกินเวลา ลองลดจำนวนงวด')),90000);w.onmessage=e=>e.data.ok?resolve(e.data.result):reject(Error(e.data.error));w.onerror=()=>reject(Error('โหลด Algorithm Worker ไม่สำเร็จ'));w.postMessage({rows:d.results,limit,variant});});const hasResults=render(result,limit);s.textContent=hasResults?'ทดสอบเสร็จแล้ว · ไม่มีการแก้ระบบหลัก':`ยังไม่มีหมวดที่ทดสอบได้ครบ ${limit} งวด · ลองเลือกจำนวนงวดน้อยลง`;s.className=hasResults?'status ok':'status';}catch(e){resetResults();s.textContent=errorText(e);s.className='status error';}finally{clearTimeout(timer);if(w)w.terminate();b.disabled=false;$('#limit').disabled=false;$('#variant').disabled=false;}});
