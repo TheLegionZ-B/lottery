@@ -41,8 +41,8 @@ function connectionMessage(err){
     detail:'ลองโหลดอีกครั้ง ตรวจ Apps Script → Executions และเปิดลิงก์ตรวจ Backend ด้านล่าง'
   };
   if(code==='FETCH_FAILED')return {
-    title:'เบราว์เซอร์เข้าถึง Backend ไม่ได้',
-    detail:'ตรวจ URL /exec, สิทธิ์ Who has access: Anyone, Execute as: Me และดูว่า Browser บล็อกการเชื่อมต่อข้ามเว็บไซต์หรือไม่'
+    title:'ยังเชื่อมต่อ Web App จากเบราว์เซอร์ไม่ได้',
+    detail:'เปิดปุ่มตรวจสอบ Backend ด้านล่าง: ถ้าได้ JSON แสดงว่าเปิด Web App ได้ ให้ตรวจ Network/Console (F12) ของหน้าเว็บต่อ ถ้าพบหน้า Login หรือไม่มีสิทธิ์ ให้ตรวจ URL /exec และสิทธิ์ Deployment ข้อความนี้ยังไม่ระบุสาเหตุแน่ชัด'
   };
   if(/^HTTP_401|^HTTP_403/.test(code))return {
     title:'Backend ไม่อนุญาตให้เข้าถึง',
@@ -62,7 +62,7 @@ function connectionMessage(err){
   };
   if(code==='BAD_PAYLOAD')return {
     title:'Backend ส่งข้อมูลไม่ครบ',
-    detail:'ตรวจว่า Frontend และ Apps Script เป็นชุดที่เข้ากันได้ และ Deploy Backend v5.3.2 เป็น New version แล้ว'
+    detail:'ตรวจว่า Frontend และ Apps Script เป็นชุดที่เข้ากันได้ และ Deploy Backend รุ่นล่าสุดเป็น New version แล้ว'
   };
   if(code.startsWith('API_'))return {
     title:'Backend ตอบกลับว่ามีข้อผิดพลาด',
@@ -88,16 +88,24 @@ async function requestBackend(params,acceptApiError=false){
   const url=buildBackendUrl(params);
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),35000);
-  let response;
-  try{response=await fetch(url,{cache:'no-store',signal:controller.signal});}
-  catch(err){throw new Error(err?.name==='AbortError'?'FETCH_TIMEOUT':'FETCH_FAILED');}
-  finally{clearTimeout(timer);}
-  if(!response.ok)throw new Error('HTTP_'+response.status);
-  let body;
-  try{body=await response.json();}catch(_){throw new Error('NON_JSON');}
-  if(!body || typeof body!=='object' || Array.isArray(body))throw new Error('BAD_PAYLOAD');
-  if(body.ok!==true && !acceptApiError)throw new Error('API_'+String(body.code||'ERROR'));
-  return body;
+  try{
+    let response;
+    try{response=await fetch(url,{cache:'no-store',signal:controller.signal});}
+    catch(err){
+      console.error('Backend request failed:',err);
+      throw new Error(controller.signal.aborted||err?.name==='AbortError'?'FETCH_TIMEOUT':'FETCH_FAILED');
+    }
+    if(!response.ok)throw new Error('HTTP_'+response.status);
+    let body;
+    try{body=await response.json();}
+    catch(err){
+      if(controller.signal.aborted||err?.name==='AbortError')throw new Error('FETCH_TIMEOUT');
+      throw new Error('NON_JSON');
+    }
+    if(!body || typeof body!=='object' || Array.isArray(body))throw new Error('BAD_PAYLOAD');
+    if(body.ok!==true && !acceptApiError)throw new Error('API_'+String(body.code||'ERROR'));
+    return body;
+  }finally{clearTimeout(timer);}
 }
 
 let state={results:[],predictions:[],currentPrediction:null,predictions6:[],currentPrediction6:null,latestPrizeSummary:null,algorithmPerformance:null,news:null,lastSync:"",source:"",range:50};
@@ -109,6 +117,7 @@ function thDateTime(s){if(!s)return"—";const d=new Date(s);return Number.isNaN
 function esc(v){return String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;")}
 function money(v){const n=Number(v);return Number.isFinite(n)&&n>0?n.toLocaleString("th-TH")+" บาท":""}
 function hydrate(data){
+  state.resultsSync=data.resultsSync||null;
   state.results=data.results||[];
   state.predictions=data.predictions||[];
   state.currentPrediction=data.currentPrediction||null;
@@ -138,7 +147,7 @@ async function load(initial=false){
       throw new Error('RENDER_FAILED');
     }
     hideConnectionError();
-    $('#statusText').textContent='อัปเดตอัตโนมัติ';
+    $('#statusText').textContent=state.resultsSync?.status==='error'?'แสดงข้อมูลเดิม · ซิงก์ล่าสุดไม่สำเร็จ':'อัปเดตอัตโนมัติ';
   }catch(err){
     console.error('Lottery Insight load:',err);
     $('#statusText').textContent='เชื่อมต่อไม่ได้';
