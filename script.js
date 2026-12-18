@@ -234,54 +234,38 @@ function normalizeSixCandidates(value){
   }
   return [];
 }
-// Compare only earlier saved snapshots, never edit candidates or scores.
-function predictionContinuity(current,history,width){
-  const read=v=>width===6?normalizeSixCandidates(v):(Array.isArray(v)?v:[]).map(String);
-  const valid=a=>a.length===5&&new Set(a).size===5&&a.every(n=>new RegExp('^\\d{'+width+'}$').test(n));
-  const numbers=read(current?.candidates);
-  if(!current?.basedOnDrawDate||!valid(numbers))return null;
-  const earlier=(history||[]).filter(p=>p!==current&&p.basedOnDrawDate&&p.basedOnDrawDate<current.basedOnDrawDate&&valid(read(p.candidates)))
-    .sort((a,b)=>String(b.basedOnDrawDate).localeCompare(String(a.basedOnDrawDate))||String(b.createdAt).localeCompare(String(a.createdAt)))[0];
-  if(!earlier)return null;
-  const old=new Set(read(earlier.candidates)),retained=numbers.filter(n=>old.has(n));
-  return {retained:retained.length,changed:5-retained.length,previousBasedOn:earlier.basedOnDrawDate};
+function predictionPeriod(p){
+  if(!p)return null;
+  return {basedOn:String(p.basedOnDrawDate||''),target:String(p.targetDrawDate||'')};
 }
-function predictionReviewText(p,history,width){
-  if(!p)return 'ยังไม่มีชุดที่บันทึกไว้';
-  const c=predictionContinuity(p,history,width),parts=[];
-  parts.push('อิงผลถึง '+thDate(p.basedOnDrawDate));
-  if(p.createdAt)parts.push('บันทึก '+thDateTime(p.createdAt));
-  if(Number.isInteger(p.renewal?.newCount))parts.push(`ใหม่ ${p.renewal.newCount}/5 · คงเดิม ${p.renewal.retained}/5 · ตามเกณฑ์คะแนน`);
-  else if(c)parts.push(`ใหม่ ${c.changed}/5 · คงเดิม ${c.retained}/5 จากชุดก่อน`);
-  if(width===6&&Number.isInteger(p.renewal?.newPrefixes))parts.push(`หน้า 3 ตัวใหม่ ${p.renewal.newPrefixes}/5 · ท้าย 2 ตัวใหม่ ${p.renewal.newLast2}/5`);
-  if(p.renewal?.status==='limited-renewal')parts.push('ตัวเลือกคะแนนใกล้เคียงมีจำกัด');
-  const latest=state.results?.[0]?.drawDate;
-  if(latest&&p.basedOnDrawDate&&p.basedOnDrawDate<latest)parts.push('ยังไม่อิงผลล่าสุด · ตรวจ Sync ของระบบ');
-  return parts.join(' · ');
+function renderPredictionPeriod(){
+  const two=predictionPeriod(state.currentPrediction),six=predictionPeriod(state.currentPrediction6);
+  const list=[two,six].filter(Boolean),first=list[0];
+  const same=list.every(p=>p.basedOn===first?.basedOn&&p.target===first?.target);
+  const title=$('#predictionSub'),basis=$('#predictionBasis');
+  for(const id of ['#prediction2Period','#prediction6Period']){const e=$(id);if(e){e.hidden=true;e.textContent='';}}
+  if(!first){title.textContent='รอข้อมูลการคาดการณ์';basis.textContent='';return;}
+  if(same){
+    title.textContent=first.target?'คาดการณ์งวดหน้า '+thDate(first.target):'คาดการณ์งวดหน้า (รอวันที่งวด)';
+    basis.textContent=first.basedOn?'โดยอิงข้อมูลถึงงวด '+thDate(first.basedOn):'';
+  }else{
+    title.textContent='คาดการณ์งวดหน้า';basis.textContent='';
+    [['#prediction2Period',two],['#prediction6Period',six]].forEach(([id,p])=>{const e=$(id);if(e&&p){e.textContent=(p.target?'งวด '+thDate(p.target):'รอวันที่งวด')+' · โดยอิงข้อมูลถึงงวด '+thDate(p.basedOn);e.hidden=false;}});
+  }
 }
-function historyCandidateHtml(p,history,width){
+function historyCandidateHtml(p,width){
   const numbers=width===6?normalizeSixCandidates(p.candidates):(p.candidates||[]);
-  const c=predictionContinuity(p,history,width);
-  const note=Number.isInteger(p.renewal?.newCount)?`ใหม่ ${p.renewal.newCount}/5 · คงเดิม ${p.renewal.retained}/5`:c?`ใหม่ ${c.changed}/5 · คงเดิม ${c.retained}/5`:'ยังไม่มีชุดก่อนหน้าให้เปรียบเทียบ';
-  return `${esc(numbers.join(' · '))}<small class="prediction-change" title="${esc('อิงผลถึง '+thDate(p.basedOnDrawDate))}">${esc(note)}</small>`;
-}
-function renderPredictionReviews(){
-  [['#prediction2Review',state.currentPrediction,state.predictions,2],['#prediction6Review',state.currentPrediction6,state.predictions6,6]].forEach(([id,p,history,width])=>{
-    const box=$(id);if(!box)return;box.textContent=predictionReviewText(p,history,width);
-    box.dataset.stale=String(!!(p?.basedOnDrawDate&&state.results?.[0]?.drawDate&&p.basedOnDrawDate<state.results[0].drawDate));
-  });
+  return esc(numbers.join(' · '));
 }
 function renderPrediction(){
-  renderPredictionReviews();
+  renderPredictionPeriod();
   const p=state.currentPrediction||null;
   if(p){
-    $("#predictionSub").textContent=`อิงข้อมูลถึงงวด ${thDate(p.basedOnDrawDate)}`;
     $("#excludedLast2").textContent=p.excludedLast2||state.results[0]?.last2||"—";
     $("#candidateList").innerHTML=(p.candidates||[]).map((n,i)=>
       `<div class="candidate"><strong>${esc(n)}</strong><span>score ${Number((p.scores||[])[i]||0).toFixed(1)}</span></div>`
     ).join("");
   }else{
-    $("#predictionSub").textContent="รอข้อมูลการคาดการณ์";
     $("#candidateList").innerHTML=`<div class="candidate"><strong>—</strong><span>กำลังสร้าง Candidate ชุดใหม่</span></div>`;
     $("#excludedLast2").textContent=state.results[0]?.last2||"—";
   }
@@ -317,7 +301,7 @@ function renderAudit(){
       : `<span class="history-status miss"><i></i>ไม่ตรง</span>`;
     return `<tr class="${rowClass}">
       <td>${thDate(x.actualDrawDate)}</td>
-      <td>${historyCandidateHtml(x,closed,2)}</td>
+      <td>${historyCandidateHtml(x,2)}</td>
       <td><b class="two-no">${esc(x.actualLast2||"—")}</b></td>
       <td>${result}</td>
       <td>${x.actualRepeatedPrevious?"ออกซ้ำงวดก่อน (ถูก exclude)":"—"}</td>
@@ -370,7 +354,7 @@ function renderAudit6(){
       : `<span class="history-status miss"><i></i>ไม่ตรง</span>`;
     return `<tr class="${rowClass}">
       <td>${thDate(x.actualDrawDate)}</td>
-      <td>${historyCandidateHtml(x,closed,6)}</td>
+      <td>${historyCandidateHtml(x,6)}</td>
       <td><b class="main-no">${esc(x.actualFirstPrize||"—")}</b></td>
       <td>${result}</td>
       <td>${status}</td>
