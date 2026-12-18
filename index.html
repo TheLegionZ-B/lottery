@@ -11,6 +11,7 @@
 <link href="assets/favicon-32.png?v=5.4.1" rel="icon" sizes="32x32" type="image/png"/>
 <link href="assets/favicon-192.png?v=5.4.1" rel="icon" sizes="192x192" type="image/png"/>
 <link href="assets/apple-touch-icon.png?v=5.4.1" rel="apple-touch-icon" sizes="180x180"/>
+<link href="prediction-review.css?v=5.4.8" rel="stylesheet"/>
 </head>
 <body>
 <div aria-live="polite" class="page-loader" id="pageLoader">
@@ -180,7 +181,7 @@
 <span class="label">การคาดการณ์เชิงทดลอง</span>
 <h2 id="predictionSub">รอข้อมูลการคาดการณ์</h2>
 </div>
-<span class="snapshot-badge">บันทึกก่อนออกผล</span>
+<span class="snapshot-badge">Snapshot ที่บันทึกไว้</span>
 </div>
 
 
@@ -189,7 +190,7 @@
 <div class="prediction-block-head">
 <strong>เลขท้าย 2 ตัว</strong>
 </div>
-<div class="candidate-list" id="candidateList"></div>
+<div class="candidate-list" id="candidateList"></div><p class="prediction-review" id="prediction2Review"></p>
 <div class="exclude-note">
 <span>ตัดเลขงวดล่าสุด</span>
 <strong id="excludedLast2">—</strong>
@@ -198,12 +199,12 @@
 <div class="prediction-block-head">
 <strong>เลขสลาก 6 หลัก</strong>
 </div>
-<div class="candidate6-list" id="candidate6List"></div>
+<div class="candidate6-list" id="candidate6List"></div><p class="prediction-review" id="prediction6Review"></p>
 <div class="exclude-note">
 <span>ตัดรางวัลที่ 1 งวดล่าสุด</span>
 <strong id="excludedFirstPrize">—</strong>
 </div>
-</div></div><div class="news-overlap" hidden="" id="newsOverlap"></div></article><section class="card audit-card" id="audit">
+</div></div><details class="prediction-review-note"><summary>ทำไมเลขบางงวดยังเหมือนเดิม?</summary><p>ระบบเลือกจากคะแนนสูตรเดิม แล้วกำหนดให้เปลี่ยนชุดอย่างน้อย 2 จาก 5 หมายเลข โดยเลขใหม่ต้องอยู่ในกลุ่มคะแนนใกล้เคียง หากตัวเลือกมีจำกัดอาจเปลี่ยนเพียง 1 ตัวและแจ้งสถานะไว้ เมื่อบันทึกแล้วจะคงชุดนั้นตลอดงวด</p><p>คะแนนแสดงลำดับภายในชุด ไม่ใช่เปอร์เซ็นต์ถูกรางวัล ทดลองสูตรที่เน้นข้อมูลล่าสุดและเปรียบเทียบผลได้ที่ <a href="labs/index.html#algorithm">Algorithm Lab</a></p></details><div class="news-overlap" hidden="" id="newsOverlap"></div></article><section class="card audit-card" id="audit">
 <div class="section-head">
 <div>
 <span class="label">ผลตรวจสอบย้อนหลัง</span>
@@ -314,7 +315,7 @@
 <div>
 <span class="label">Algorithm Performance</span>
 <h2>Walk-forward Backtest</h2>
-<p class="algorithm-subtitle">ทดสอบทีละงวดโดยใช้เฉพาะข้อมูลที่มีอยู่ก่อนงวดนั้น</p>
+<p class="algorithm-subtitle">ผลทดสอบสูตรฐานก่อนใช้เกณฑ์เปลี่ยนชุด · ผล Scored Renewal ดูได้ใน Labs</p>
 </div>
 <span class="snapshot-badge" id="algoVersionBadge">ENSEMBLE V3</span>
 </div>
@@ -373,7 +374,7 @@
 <div class="container footer-inner">
 <span>Lottery Insight · TheLegionZ <span aria-hidden="true">·</span> <a href="labs/index.html" aria-label="เปิด Lottery Insight Labs">Labs ↗</a></span>
 <span>ผลทางการให้ยึดสำนักงานสลากกินแบ่งรัฐบาล · Data: <a href="https://lotterychecks.com/" rel="noreferrer" target="_blank">LotteryChecks</a></span>
-<span class="site-version">UI v5.4.6</span></div>
+<span class="site-version">UI v5.4.8</span></div>
 </footer>
 <div class="result-modal-backdrop" hidden="" id="resultModal">
 <div aria-labelledby="resultModalTitle" aria-modal="true" class="result-modal-card" id="resultModalCard" role="dialog">
@@ -388,6 +389,6 @@
 </div>
 <div class="toast" id="toast"></div>
 <script src="config.js?v=5.4.1"></script>
-<script src="script.js?v=5.4.6"></script>
+<script src="script.js?v=5.4.8"></script>
 </body>
 </html>
