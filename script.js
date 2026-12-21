@@ -125,7 +125,7 @@ function hydrate(data){
   state.currentPrediction6=data.currentPrediction6||null;
   state.latestPrizeSummary=data.latestPrizeSummary||null;
   state.algorithmPerformance=data.algorithmPerformance||null;
-  state.news=data.news||null;
+  state.news=data.newsCombined||data.news||null;
   state.lastSync=data.lastSync||"";
   state.source=data.source||"";
 }
@@ -429,16 +429,25 @@ function newsNumberChips(items,maxLength){
   ).map((x,i)=>`<div class="news-number-card">
     <small>อันดับ ${i+1}</small>
     <strong>${esc(x.number)}</strong>
-    <span>${Number(x.sourceCount||0)} สำนัก · ${Number(x.mentions||0)} ชุดข้อมูล</span>
+    <span>${Number(x.sourceCount||0)} แหล่งเผยแพร่ · ${Number(x.mentions||0)} ชุดข้อมูล</span>
   </div>`).join('')||'<span class="news-empty">ยังไม่มีเลขที่ผ่านการตรวจสอบ</span>';
 }
 function renderNews(){
   const n=state.news||{};
   const disabled=n.enabled===false;
   const error=n.status==='error';
+  const partial=n.status==='partial';
   const waiting=n.status==='waiting-results';
   const empty=!(n.articleCount>0);
   const status=$('#newsStatus');
+  const sourceText=Object.entries(n.sources||{}).filter(([k])=>['LotteryChecks','Postjung'].includes(k)).map(([key,v])=>{
+    const label=key;
+    if(v.status==='disabled')return label+' · ปิดอยู่';
+    if(v.status==='not-configured')return label+': ยังไม่ได้ตั้งค่า';
+    if(v.status==='error'||v.upstreamStatus==='error')return label+': ขัดข้อง'+(v.currentRows?' · คง '+v.currentRows+' ชุด':'');
+    return label+': '+Number(v.currentRows||0)+' ชุด';
+  }).join(' | ');
+  if($('#newsSourceStatus'))$('#newsSourceStatus').textContent=sourceText;
   const diagEl=$('#newsDiagnostics');
   if(diagEl){
     const v=String(n.engineVersion||'');
@@ -455,12 +464,13 @@ function renderNews(){
       : '';
   }
   if(disabled){status.textContent='ปิดใช้งาน';status.className='news-status';}
+  else if(partial){status.textContent='มีข้อมูล · บางแหล่งขัดข้อง';status.className='news-status ready';}
   else if(error){status.textContent='แหล่งข่าวขัดข้อง';status.className='news-status warning';}
   else if(waiting){status.textContent='รอประกาศผลใหม่';status.className='news-status';}
   else if(empty){status.textContent='ยังไม่มีชุดเลขยืนยัน';status.className='news-status';}
   else{status.textContent='ข้อมูลแยกหมวดแล้ว';status.className='news-status ready';}
   $('#newsPeriod').textContent=n.targetDrawDate
-    ? 'ติดตามงวดประมาณ '+thDate(n.targetDrawDate)
+    ? 'งวด '+thDate(n.targetDrawDate)
     : 'รอข้อมูลรอบถัดไป';
   $('#newsLastSync').textContent=n.lastSync
     ? 'อัปเดตข่าว '+thDateTime(n.lastSync)
@@ -473,7 +483,7 @@ function renderNews(){
   ov.textContent=overlaps.length
     ? 'เลขที่ตรงกันระหว่างข่าวกับ Candidate ของ Algorithm: '+overlaps.join(' · ')
     : '';
-  $('#newsArticleCount').textContent=`${Number(n.articleCount||0)} หน้ารวม · ${Number(n.sourceCount||0)} สำนัก · ${Number(n.pickSourceCount||0)} ชุดเลข`;
+  $('#newsArticleCount').textContent=`${Number(n.articleCount||0)} บทความ/หน้า · ${Number(n.sourceCount||0)} แหล่งเผยแพร่ · ${Number(n.pickSourceCount||0)} ชุดเลข`;
   const articles=Array.isArray(n.articles)?n.articles:[];
   $('#newsArticles').innerHTML=articles.map(a=>{
     const url=newsSafeLink(a.url);
@@ -482,29 +492,36 @@ function renderNews(){
       .filter(x=>/^\d{2,3}$/.test(String(x))).slice(0,8);
     return `<a class="news-article" href="${esc(url)}" target="_blank" rel="noopener noreferrer nofollow">
       <span class="news-article-title">${esc(a.title||'ข่าว')}</span>
-      <span class="news-article-meta">${esc(a.source||'แหล่งข่าว')} · รวบรวมเมื่อ ${thDate(a.publishedAt)}</span>
+      <span class="news-article-meta">${esc(a.source||'แหล่งข่าว')} · ${['POSTJUNG_AUTO','LAB_ARTICLE_AUTO'].includes(a.method)?'เผยแพร่':'รวบรวมเมื่อ'} ${thDate(a.publishedAt)}</span>
       <span class="news-article-tipster">ที่มาของชุดเลข: ${esc(a.pickSource||a.source||'ไม่ระบุ')}${(a.featured||[]).length?' · เด่น '+(a.featured||[]).filter(x=>/^\d$/.test(String(x))).map(esc).join(' · '):''}</span>
       ${tags.length?`<span class="news-article-tags">${tags.map(x=>`<b>${esc(x)}</b>`).join('')}</span>`:''}
     </a>`;
   }).join('') || `<div class="news-empty news-empty-block">${error?'ยังเชื่อมต่อแหล่งข่าวไม่ได้ แต่ระบบตรวจสลากยังทำงานตามปกติ':'ยังไม่มีเลขที่แหล่งข่าวระบุแยกเป็นชุด 2/3 ตัวสำหรับงวดนี้'}</div>`;
   const history=Array.isArray(n.history)?n.history:[];
   $('#newsAuditHistory').innerHTML=history.map(x=>{
-    const two=x.hit2===true
+    const two=!(x.candidates2||[]).length
+      ? '<span class="news-unknown">ไม่มีชุดเลข</span>'
+      : x.hit2==null
+      ? '<span class="news-unknown">รอข้อมูล</span>'
+      : x.hit2===true
       ? '<span class="history-status hit">ถูกรางวัล</span>'
       : '<span class="history-status miss">ไม่ตรง</span>';
-    const three=x.hit3===null
-      ? '<span class="news-unknown">ข้อมูลไม่ครบ</span>'
+    const three=!(x.candidates3||[]).length
+      ? '<span class="news-unknown">ไม่มีชุดเลข</span>'
+      : x.hit3==null
+      ? '<span class="news-unknown">รอข้อมูล / ไม่ครบ</span>'
       : x.hit3===true
       ? `<span class="history-status hit">ตรง ${esc((x.matches||[]).join(' · '))}</span>`
       : '<span class="history-status miss">ไม่ตรง</span>';
-    return `<tr class="${x.hit2||x.hit3?'history-hit':'history-miss'}">
-      <td>${thDate(x.actualDrawDate)}</td>
+    return `<tr class="${x.hit2||x.hit3?'history-hit':x.status==='PARTIAL'?'':'history-miss'}">
+      <td>${thDate(x.actualDrawDate||x.targetDrawDate)}</td>
       <td>${esc((x.candidates2||[]).join(' · ')||'—')}</td>
       <td><b class="two-no">${esc(x.actualLast2||'—')}</b></td>
       <td>${two}</td>
+      <td>${esc((x.candidates3||[]).join(' · ')||'—')}</td>
       <td>${three}</td>
     </tr>`;
-  }).join('')||'<tr><td colspan="5">ยังไม่มี Snapshot ข่าวที่ตรวจผลแล้ว</td></tr>';
+  }).join('')||'<tr><td colspan="6">ยังไม่มี Snapshot ข่าวที่ตรวจผลแล้ว</td></tr>';
 }
 
 

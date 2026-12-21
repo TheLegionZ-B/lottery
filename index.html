@@ -143,13 +143,14 @@
 <div>
 <span class="label">จากแหล่งข่าว</span>
 <h2 id="newsTitle">เลขดังจากข่าว</h2>
-<p class="news-intro">เลขที่สำนักต่าง ๆ ระบุไว้สำหรับงวดที่ติดตาม</p>
+<p class="news-intro">เลขจากบทความและชุดข้อมูลที่ระบุสำหรับงวดที่ติดตาม</p>
 </div>
 <span class="news-status" id="newsStatus">รอข้อมูลข่าว</span>
 </div>
 <div class="news-meta">
 <span id="newsPeriod">งวดที่ติดตาม —</span>
 <span id="newsLastSync">ยังไม่มีข้อมูลอัปเดต</span>
+<span id="newsSourceStatus"></span>
 </div>
 <div class="news-layout">
 <div class="news-trends">
@@ -165,12 +166,12 @@
 <div class="news-disclaimer">จำนวนครั้งที่กล่าวถึงไม่ใช่โอกาสถูกรางวัล</div>
 </div>
 <div class="news-source-panel">
-<div class="news-subhead"><strong>สำนักที่รวบรวมได้</strong><small id="newsArticleCount">0 แหล่ง</small></div>
+<div class="news-subhead"><strong>บทความและชุดเลขที่รวบรวมได้</strong><small id="newsArticleCount">0 แหล่ง</small></div>
 
 <div class="news-articles" id="newsArticles"><p class="news-empty">ยังไม่มีข่าวที่ผ่านเกณฑ์การแยกเลข</p></div>
 </div>
 </div>
-<p class="news-disclaimer">ข้อมูลเลขดังรวบรวมจาก <a href="https://lotterychecks.com/lucky-picks" rel="noopener noreferrer" target="_blank">LotteryChecks</a> โดยแยกชุดเลขตามสำนักที่ระบุไว้ในต้นทาง ไม่ใช่ผลรางวัลทางการหรือคำรับประกันว่าจะออก</p>
+<p class="news-disclaimer">ข้อมูลจาก <a href="https://lotterychecks.com/lucky-picks" rel="noopener noreferrer" target="_blank">LotteryChecks</a> และบทความ <a href="https://board.postjung.com/board-8" rel="noopener noreferrer" target="_blank">Postjung</a> ที่ระบบตรวจวันงวดและชุดเลขแล้ว โปรดตรวจผลรางวัลจากประกาศทางการ</p>
 
 </section><div class="section-intro technical-intro" id="system"><div><p class="eyebrow">STATISTICS LAB</p><h2>การทดลองและติดตามผลระบบ</h2></div><p>ข้อมูลสำหรับประเมินสูตร ไม่ใช่คำแนะนำในการซื้อสลาก</p></div><section class="warning">
 <strong>เพื่อดูสถิติและทดลองสูตรเท่านั้น</strong>
@@ -265,8 +266,8 @@
 <summary>ผลตรวจเลขดังจากข่าวย้อนหลัง</summary>
 <div class="table-wrap">
 <table>
-<thead><tr><th>งวดที่ตรวจ</th><th>เลข 2 ตัวจากข่าว</th><th>ผลจริง</th><th>ผลตรวจ 2 ตัว</th><th>ตรวจเลข 3 ตัว</th></tr></thead>
-<tbody id="newsAuditHistory"><tr><td colspan="5">ยังไม่มี Snapshot ที่ตรวจผลแล้ว</td></tr></tbody>
+<thead><tr><th>งวดที่ตรวจ</th><th>เลข 2 ตัวจากข่าว</th><th>ผลจริง</th><th>ผลตรวจ 2 ตัว</th><th>เลข 3 ตัวจากข่าว</th><th>ตรวจเลข 3 ตัว</th></tr></thead>
+<tbody id="newsAuditHistory"><tr><td colspan="6">ยังไม่มี Snapshot ที่ตรวจผลแล้ว</td></tr></tbody>
 </table>
 </div>
 </details></section><section class="section" id="history">
@@ -374,7 +375,7 @@
 <div class="container footer-inner">
 <span>Lottery Insight · TheLegionZ <span aria-hidden="true">·</span> <a href="labs/index.html" aria-label="เปิด Lottery Insight Labs">Labs ↗</a></span>
 <span>ผลทางการให้ยึดสำนักงานสลากกินแบ่งรัฐบาล · Data: <a href="https://lotterychecks.com/" rel="noreferrer" target="_blank">LotteryChecks</a></span>
-<span class="site-version">UI v5.4.10</span></div>
+<span class="site-version">UI v5.4.12</span></div>
 </footer>
 <div class="result-modal-backdrop" hidden="" id="resultModal">
 <div aria-labelledby="resultModalTitle" aria-modal="true" class="result-modal-card" id="resultModalCard" role="dialog">
@@ -389,6 +390,6 @@
 </div>
 <div class="toast" id="toast"></div>
 <script src="config.js?v=5.4.1"></script>
-<script src="script.js?v=5.4.10"></script>
+<script src="script.js?v=5.4.12"></script>
 </body>
 </html>
