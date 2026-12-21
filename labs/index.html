@@ -43,6 +43,17 @@
     <div class="section-intro"><div><p class="eyebrow">NEWS LAB</p><h2 id="newsTitle">เลขดังและข่าวสลาก</h2></div><p>ติดตามข้อมูลจากระบบหลักและทดลองแหล่งข่าวเพิ่มเติม</p></div>
     <div class="labs-toolbar labs-news-toolbar"><button type="button" class="secondary-btn" id="refresh">โหลดข้อมูลล่าสุด</button><label for="filter">ทุกแหล่งข่าว</label><select class="draw-select" id="filter"><option value="all">ทุกแหล่ง</option><option value="LotteryChecks">LotteryChecks (ระบบหลัก)</option><option value="GoogleNewsRSS">Google News RSS</option><option value="RANLOTTO">RANLOTTO</option><option value="GNews">GNews</option></select></div>
     <article class="card labs-card"><h3>สถานะแหล่งข่าวทั้งหมด</h3><p class="labs-muted">อ่านสถานะจากการ Sync ล่าสุดของแต่ละระบบ ไม่ใช่การเรียกผู้ให้บริการโดยตรงจากเบราว์เซอร์</p><div id="sourceCards" class="labs-comparison-grid" aria-live="polite"></div></article>
+    <article class="card labs-card" id="structuredNews" aria-labelledby="structuredTitle">
+      <div class="card-head"><div><span class="label">NEWS LAB / STRUCTURED PICKS</span><h2 id="structuredTitle">เลขดังจากข่าว (ทดลอง)</h2></div><button type="button" class="secondary-btn" id="picksLog" disabled>บันทึก Log</button></div>
+      <p id="structuredStatus" class="status" role="status">กำลังอ่านข้อมูล Labs…</p>
+      <div id="structuredPicks" class="labs-news-grid" aria-live="polite"></div>
+      <p class="labs-muted">นับการกล่าวถึงจากบทความและผู้เขียน ไม่ใช่ความน่าจะเป็นถูกรางวัล · เลข 2 ตัวเทียบเลขท้าย 2 ตัว เลข 3 ตัวเทียบรางวัลเลขหน้า/ท้าย 3 ตัว · ไม่รวมชุดที่ระบุบนโดยเฉพาะ</p>
+      <details class="labs-details"><summary>บทความที่ผ่านการแยกเลข <span id="structuredCount"></span></summary><div id="structuredArticles" class="labs-articles"></div></details>
+      <div id="structuredDiagnostics"></div>
+      <h3>ผลตรวจเลขข่าวย้อนหลัง (Labs)</h3>
+      <p class="labs-muted" id="structuredSnapshot">รอ Snapshot ที่บันทึกก่อนออกรางวัล</p>
+      <div class="table-wrap labs-table" tabindex="0" role="region" aria-label="ประวัติผลตรวจเลขข่าว"><table><thead><tr><th>งวด</th><th>เลข 2 ตัวที่บันทึก</th><th>ผลตรวจ 2 ตัว</th><th>เลข 3 ตัวที่บันทึก</th><th>ผลตรวจ 3 ตัว</th><th>สถานะ</th></tr></thead><tbody id="structuredHistory"></tbody></table></div>
+    </article>
     <div class="labs-news-grid">
       <article class="card labs-card"><div class="card-head"><div><span class="label">LOTTERYCHECKS / PRODUCTION</span><h2>ชุดเลขจากระบบหลัก</h2></div></div><p class="status" id="mainStatus" role="status">กำลังอ่านข้อมูลจากระบบหลัก…</p><div id="picks"></div></article>
       <article class="card labs-card"><div class="card-head"><div><span class="label">EXPERIMENTAL SOURCES</span><h2>ข่าวจากทุกแหล่ง</h2></div></div><p class="labs-muted">ชื่อบทความและลิงก์ต้นฉบับจากทุกแหล่ง · Google News RSS คัดหัวข้อหวยรัฐบาลจากหลายสำนัก · ไม่รวมเข้าคะแนน Algorithm</p><div class="status" id="providerStatus" role="status">กำลังโหลด…</div><div class="labs-articles" id="articles"><p class="labs-muted">รอการเชื่อมต่อ</p></div></article>
@@ -53,11 +64,12 @@
     <details class="card system-diagnostics labs-details"><summary>แหล่งข่าวและข้อจำกัด</summary><p><a href="https://news.google.com/" target="_blank" rel="noopener noreferrer">Google News RSS</a> · <a href="https://lotterychecks.com/" target="_blank" rel="noopener noreferrer">LotteryChecks</a> · <a href="https://www.ranlotto.com/api-docs" target="_blank" rel="noopener noreferrer">RANLOTTO</a> · <a href="https://gnews.io/" target="_blank" rel="noopener noreferrer">GNews</a></p><p>แหล่งข่าวเพิ่มเติมยังอยู่ระหว่างการทดลอง หากไม่มีข่าว ระบบจะแสดงตามจริง ไม่เติมข้อมูลจำลอง โปรดตรวจต้นฉบับและวันที่ของข่าวก่อนนำไปใช้</p><p>ระบบ Labs แยก Apps Script และ Google Sheet จาก Production โดยอ่านผลสลากย้อนหลังผ่าน API เท่านั้น ไม่บันทึกเลขทดลองลง Snapshot จริง</p></details>
   </section>
 </main>
-<footer><div class="container footer-inner"><span>Lottery Insight · TheLegionZ · <a href="../index.html">หน้าหลัก</a></span><span>ผลทางการให้ยึดสำนักงานสลากกินแบ่งรัฐบาล</span><span class="site-version">Labs UI v0.4.3</span></div></footer>
+<footer><div class="container footer-inner"><span>Lottery Insight · TheLegionZ · <a href="../index.html">หน้าหลัก</a></span><span>ผลทางการให้ยึดสำนักงานสลากกินแบ่งรัฐบาล</span><span class="site-version">Labs UI v0.4.4</span></div></footer>
 <script src="../config.js"></script>
 <script src="labs-config.js"></script>
 <script src="common.js?v=0.2.0"></script>
 <script src="algorithm.js?v=0.4.2"></script>
-<script src="news.js?v=0.3.0"></script>
+<script src="news.js?v=0.3.1"></script>
+<script src="structured-news.js?v=0.1.0"></script>
 </body>
 </html>
